@@ -1,1001 +1,1143 @@
 <!DOCTYPE html>
 <html lang="zh">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>CARDIAC_UNIT_X7</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            background: #0a0a0f;
-            overflow: hidden;
-            font-family: 'Courier New', monospace;
-            color: #00f0ff;
-            width: 100vw;
-            height: 100vh;
-        }
-        canvas { display: block; }
-
-        /* Scanline overlay */
-        .scanlines {
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            pointer-events: none;
-            z-index: 10;
-            background: repeating-linear-gradient(
-                0deg,
-                transparent,
-                transparent 2px,
-                rgba(0, 0, 0, 0.08) 2px,
-                rgba(0, 0, 0, 0.08) 4px
-            );
-        }
-
-        /* Vignette */
-        .vignette {
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            pointer-events: none;
-            z-index: 9;
-            background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.7) 100%);
-        }
-
-        /* HUD elements */
-        .hud {
-            position: fixed;
-            pointer-events: none;
-            z-index: 20;
-            font-size: 12px;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            text-shadow: 0 0 10px currentColor;
-        }
-        .hud-tl { top: 20px; left: 20px; color: #00f0ff; }
-        .hud-tr { top: 20px; right: 20px; color: #ff00aa; text-align: right; }
-        .hud-bl { bottom: 20px; left: 20px; color: #00f0ff; }
-        .hud-br { bottom: 20px; right: 20px; color: #ff00aa; text-align: right; }
-
-        .hud-line {
-            display: block;
-            margin: 4px 0;
-            animation: hudFlicker 3s ease-in-out infinite alternate;
-        }
-        .hud-line:nth-child(2) { animation-delay: 0.5s; }
-        .hud-line:nth-child(3) { animation-delay: 1.2s; }
-
-        @keyframes hudFlicker {
-            0%, 92%, 100% { opacity: 1; }
-            93% { opacity: 0.1; }
-            94% { opacity: 0.9; }
-            95% { opacity: 0.2; }
-            96% { opacity: 1; }
-        }
-
-        .heartbeat-line {
-            position: fixed;
-            bottom: 60px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 20;
-            pointer-events: none;
-        }
-        .heartbeat-line svg {
-            filter: drop-shadow(0 0 6px #00f0ff);
-        }
-
-        /* Glitch text effect */
-        .glitch {
-            animation: glitchText 5s infinite;
-        }
-        @keyframes glitchText {
-            0%, 95%, 100% { transform: translate(0); }
-            96% { transform: translate(-2px, 1px); color: #ff00aa; }
-            97% { transform: translate(2px, -1px); color: #00f0ff; }
-            98% { transform: translate(-1px, -1px); }
-        }
-
-        .pulse-ring-container {
-            position: fixed;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            pointer-events: none;
-            z-index: 1;
-        }
-        .pulse-ring {
-            position: absolute;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            border: 1px solid rgba(0, 240, 255, 0.3);
-            border-radius: 50%;
-            animation: pulseExpand 2.4s ease-out infinite;
-        }
-        .pulse-ring:nth-child(2) { animation-delay: 0.8s; }
-        .pulse-ring:nth-child(3) { animation-delay: 1.6s; }
-        @keyframes pulseExpand {
-            0% { width: 100px; height: 100px; opacity: 0.6; }
-            100% { width: 500px; height: 500px; opacity: 0; }
-        }
-
-        #bpm-display {
-            position: fixed;
-            top: 50%;
-            right: 20px;
-            transform: translateY(-50%);
-            z-index: 20;
-            pointer-events: none;
-            font-size: 48px;
-            font-weight: bold;
-            color: #ff00aa;
-            text-shadow: 0 0 20px #ff00aa, 0 0 40px rgba(255, 0, 170, 0.5);
-            opacity: 0.8;
-        }
-        #bpm-display span {
-            font-size: 14px;
-            display: block;
-            letter-spacing: 4px;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CARDIAC_UNIT_X7</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a0f;overflow:hidden;font-family:'Courier New',monospace;color:#00f0ff;width:100vw;height:100vh}
+canvas{display:block}
+.scanlines{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.08) 2px,rgba(0,0,0,0.08) 4px)}
+.vignette{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,0.7) 100%)}
+.hud{position:fixed;pointer-events:none;z-index:20;font-size:11px;letter-spacing:1px;text-transform:uppercase;text-shadow:0 0 8px currentColor}
+.hud-tl{top:15px;left:15px;color:#00f0ff}
+.hud-tr{top:15px;right:15px;text-align:right;color:#ff00aa}
+.hud-bl{bottom:60px;left:15px;color:#00f0ff}
+.hud-br{bottom:15px;right:15px;text-align:right;color:#ff00aa}
+.bpm-display{position:fixed;top:50%;right:20px;transform:translateY(-50%);z-index:20;pointer-events:none;font-size:48px;font-weight:bold;color:#ff0066;text-shadow:0 0 20px #ff0066,0 0 40px #ff006644;letter-spacing:4px;writing-mode:vertical-lr}
+.ecg-container{position:fixed;bottom:0;left:0;width:100%;height:50px;z-index:15;pointer-events:none}
+.ecg-canvas{width:100%;height:100%}
+.glitch-overlay{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:25;opacity:0;background:linear-gradient(transparent 50%,rgba(0,255,255,0.03) 50%);background-size:100% 4px;mix-blend-mode:overlay}
+@keyframes textFlicker{0%,100%{opacity:1}92%{opacity:1}93%{opacity:0.3}94%{opacity:1}96%{opacity:0.5}97%{opacity:1}}
+.flicker{animation:textFlicker 3s infinite}
+</style>
 </head>
 <body>
-    <div class="scanlines"></div>
-    <div class="vignette"></div>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+<div class="glitch-overlay" id="glitchOverlay"></div>
 
-    <div class="hud hud-tl">
-        <span class="hud-line glitch">CARDIAC_UNIT_X7</span>
-        <span class="hud-line">SYS.VERSION: 4.2.1</span>
-        <span class="hud-line">PROTOCOL: NEON-DARK</span>
-    </div>
-    <div class="hud hud-tr">
-        <span class="hud-line">STATUS: <span id="status-text">BEATING</span></span>
-        <span class="hud-line">TEMP: -273.15°C</span>
-        <span class="hud-line">PRESSURE: <span id="pressure-val">120/80</span> mmHg</span>
-    </div>
-    <div class="hud hud-bl">
-        <span class="hud-line">LEFT_VENTRICLE: NOMINAL</span>
-        <span class="hud-line">AORTIC_FLOW: 5.2 L/min</span>
-        <span class="hud-line">SYNC: <span id="sync-val">99.7%</span></span>
-    </div>
-    <div class="hud hud-br">
-        <span class="hud-line">GRIP_FORCE: <span id="grip-val">0.42</span> N</span>
-        <span class="hud-line">NEURAL_LINK: ACTIVE</span>
-        <span class="hud-line" id="time-display">--:--:--</span>
-    </div>
+<div class="hud hud-tl">
+  <div class="flicker">CARDIAC_UNIT_X7</div>
+  <div style="margin-top:4px;font-size:9px;color:#00f0ff88">SYS.ONLINE</div>
+  <div style="margin-top:2px;font-size:9px;color:#00f0ff88" id="timeDisplay">00:00:00</div>
+</div>
+<div class="hud hud-tr">
+  <div class="flicker">STATUS: <span id="statusText">BEATING</span></div>
+  <div style="margin-top:4px;font-size:9px;color:#ff00aa88">GRIP_FORCE: 87.3%</div>
+  <div style="margin-top:2px;font-size:9px;color:#ff00aa88">TEMP: -273.15°C</div>
+</div>
+<div class="hud hud-bl">
+  <div style="font-size:9px;color:#00f0ff66">CHAMBER_PRESS: 120/80</div>
+  <div style="font-size:9px;color:#00f0ff66;margin-top:2px">FLUID_LOSS: <span id="fluidLoss">0.00</span> mL</div>
+</div>
+<div class="hud hud-br">
+  <div style="font-size:9px;color:#ff00aa66">SIGNAL: ████████░░</div>
+  <div style="font-size:9px;color:#ff00aa66;margin-top:2px">DRONE_LINK: ACTIVE</div>
+</div>
 
-    <div id="bpm-display">
-        <span>BPM</span>
-        72
-    </div>
+<div class="bpm-display"><span id="bpmValue">72</span> BPM</div>
 
-    <div class="pulse-ring-container">
-        <div class="pulse-ring"></div>
-        <div class="pulse-ring"></div>
-        <div class="pulse-ring"></div>
-    </div>
+<div class="ecg-container">
+  <canvas class="ecg-canvas" id="ecgCanvas"></canvas>
+</div>
 
-    <div class="heartbeat-line">
-        <svg width="300" height="40" viewBox="0 0 300 40">
-            <polyline id="ecg-line" fill="none" stroke="#00f0ff" stroke-width="1.5"
-                points="0,20 30,20 40,20 50,20 60,20 70,20 80,20 90,20 100,20" />
-        </svg>
-    </div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+// ──────────────────────────────────────────
+// SCENE SETUP
+// ──────────────────────────────────────────
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0a0f);
+scene.fog = new THREE.FogExp2(0x0a0a0f, 0.035);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, 0.5, 6);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.minDistance = 3;
+controls.maxDistance = 12;
+controls.target.set(0, 0, 0);
+
+// ──────────────────────────────────────────
+// LIGHTING
+// ──────────────────────────────────────────
+const ambientLight = new THREE.AmbientLight(0x111122, 0.5);
+scene.add(ambientLight);
+
+const mainLight = new THREE.DirectionalLight(0xeeddff, 1.5);
+mainLight.position.set(3, 5, 4);
+scene.add(mainLight);
+
+const fillLight = new THREE.DirectionalLight(0x4400aa, 0.6);
+fillLight.position.set(-3, -1, 2);
+scene.add(fillLight);
+
+const rimLight = new THREE.PointLight(0x00f0ff, 2, 15);
+rimLight.position.set(-2, 2, -3);
+scene.add(rimLight);
+
+const heartGlow = new THREE.PointLight(0xff0044, 3, 8);
+heartGlow.position.set(0, 0, 0);
+scene.add(heartGlow);
+
+// ──────────────────────────────────────────
+// MAIN GROUP (heart + hand rotate together)
+// ──────────────────────────────────────────
+const mainGroup = new THREE.Group();
+scene.add(mainGroup);
+
+// ──────────────────────────────────────────
+// HEART - Parametric anatomical shape
+// ──────────────────────────────────────────
+function createHeart() {
+  const heartGroup = new THREE.Group();
+
+  // High-res sphere as base
+  const geo = new THREE.SphereGeometry(1, 64, 64);
+  const pos = geo.attributes.position;
+  const normals = geo.attributes.normal;
+
+  // Deform into anatomical heart shape
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+
+    // Convert to spherical-ish coordinates for manipulation
+    const r = Math.sqrt(x * x + y * y + z * z);
+    const theta = Math.atan2(z, x); // angle around Y axis
+    const phi = Math.acos(y / r);   // angle from top
+
+    // Normalize coordinates
+    let nx = x / r, ny = y / r, nz = z / r;
+
+    // --- HEART SHAPE DEFORMATION ---
+
+    // 1. Taper bottom to apex
+    let yFactor = ny; // -1 to 1
+    let taperScale;
+    if (yFactor < -0.1) {
+      // Below center - taper to point
+      let t = (-yFactor - 0.1) / 0.9;
+      taperScale = 1.0 - t * 0.85;
+      // Pull apex down more
+      y -= t * t * 0.4;
+    } else {
+      taperScale = 1.0;
+    }
+
+    // 2. Upper lobes - two bulges at top
+    if (yFactor > 0.1) {
+      let t = (yFactor - 0.1) / 0.9;
+      // Create two lobes separated in X
+      let lobeSep = Math.abs(nx) * 0.5;
+      let lobeHeight = t * t * 0.6;
+      let lobeWidth = 1.0 + t * 0.35 * (0.5 + lobeSep);
+
+      x *= lobeWidth;
+      z *= 1.0 + t * 0.15;
+      y += lobeHeight;
+
+      // Push lobes outward at top
+      if (yFactor > 0.4) {
+        let tt = (yFactor - 0.4) / 0.6;
+        x += Math.sign(nx) * tt * tt * 0.25;
+        // Flatten the very top between lobes
+        if (Math.abs(nx) < 0.3) {
+          y -= tt * 0.35 * (1.0 - Math.abs(nx) / 0.3);
         }
-    }
-    </script>
-
-    <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-
-    // ── Chromatic Aberration Shader ──
-    const ChromaticAberrationShader = {
-        uniforms: {
-            tDiffuse: { value: null },
-            amount: { value: 0.003 },
-            time: { value: 0.0 }
-        },
-        vertexShader: `
-            varying vec2 vUv;
-            void main() {
-                vUv = uv;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-        `,
-        fragmentShader: `
-            uniform sampler2D tDiffuse;
-            uniform float amount;
-            uniform float time;
-            varying vec2 vUv;
-            void main() {
-                vec2 offset = amount * vec2(cos(time * 0.5), sin(time * 0.7));
-                float r = texture2D(tDiffuse, vUv + offset).r;
-                float g = texture2D(tDiffuse, vUv).g;
-                float b = texture2D(tDiffuse, vUv - offset).b;
-                gl_FragColor = vec4(r, g, b, 1.0);
-            }
-        `
-    };
-
-    // ── Scene Setup ──
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x0a0a0f, 0.035);
-
-    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(2, 1.5, 5.5);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.6;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    document.body.prepend(renderer.domElement);
-
-    // ── Post Processing ──
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-
-    const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight),
-        1.5, 0.4, 0.85
-    );
-    bloomPass.threshold = 0.35;
-    bloomPass.strength = 1.0;
-    bloomPass.radius = 0.5;
-    composer.addPass(bloomPass);
-
-    const chromaticPass = new ShaderPass(ChromaticAberrationShader);
-    composer.addPass(chromaticPass);
-
-    // ── Controls ──
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
-    controls.minDistance = 3;
-    controls.maxDistance = 15;
-    controls.target.set(0, 0, 0);
-    controls.enablePan = false;
-
-    // ── Lighting ──
-    const ambientLight = new THREE.AmbientLight(0x1a1a2e, 1.0);
-    scene.add(ambientLight);
-
-    const hemiLight = new THREE.HemisphereLight(0x1a0033, 0x001122, 0.6);
-    scene.add(hemiLight);
-
-    const cyanLight = new THREE.PointLight(0x00f0ff, 2.5, 25);
-    cyanLight.position.set(3, 3, 3);
-    scene.add(cyanLight);
-
-    const magentaLight = new THREE.PointLight(0xff00aa, 2.5, 25);
-    magentaLight.position.set(-3, 2, -2);
-    scene.add(magentaLight);
-
-    const purpleLight = new THREE.PointLight(0x8800ff, 1.5, 20);
-    purpleLight.position.set(0, -2, 4);
-    scene.add(purpleLight);
-
-    // Key light to reveal geometry detail
-    const keyLight = new THREE.DirectionalLight(0xccccdd, 0.6);
-    keyLight.position.set(2, 4, 3);
-    scene.add(keyLight);
-
-    // Fill light from below/front
-    const fillLight = new THREE.DirectionalLight(0x4400aa, 0.4);
-    fillLight.position.set(-1, -2, 4);
-    scene.add(fillLight);
-
-    const rimLight = new THREE.DirectionalLight(0x00f0ff, 0.3);
-    rimLight.position.set(-5, 5, -5);
-    scene.add(rimLight);
-
-    // ── Materials ──
-    const heartMaterial = new THREE.MeshPhysicalMaterial({
-        color: 0x4a2855,
-        metalness: 0.7,
-        roughness: 0.3,
-        emissive: 0x5a2065,
-        emissiveIntensity: 0.6,
-        clearcoat: 0.3,
-        clearcoatRoughness: 0.2,
-    });
-
-    const heartMaterialDark = new THREE.MeshPhysicalMaterial({
-        color: 0x3d1e48,
-        metalness: 0.75,
-        roughness: 0.25,
-        emissive: 0x451555,
-        emissiveIntensity: 0.5,
-        clearcoat: 0.2,
-        clearcoatRoughness: 0.3,
-    });
-
-    const vesselMaterial = new THREE.MeshPhysicalMaterial({
-        color: 0x3a1a48,
-        metalness: 0.7,
-        roughness: 0.3,
-        emissive: 0x4a1a5a,
-        emissiveIntensity: 0.55,
-        clearcoat: 0.4,
-        clearcoatRoughness: 0.2,
-    });
-
-    const arteryGlowMaterial = new THREE.MeshStandardMaterial({
-        color: 0xff00aa,
-        metalness: 0.4,
-        roughness: 0.3,
-        emissive: 0xff00aa,
-        emissiveIntensity: 1.0,
-        transparent: true,
-        opacity: 0.9,
-    });
-
-    const veinGlowMaterial = new THREE.MeshStandardMaterial({
-        color: 0x00f0ff,
-        metalness: 0.4,
-        roughness: 0.3,
-        emissive: 0x00f0ff,
-        emissiveIntensity: 1.0,
-        transparent: true,
-        opacity: 0.9,
-    });
-
-    const wireframeMaterial = new THREE.MeshBasicMaterial({
-        color: 0x00f0ff,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.08,
-    });
-
-    const handMaterial = new THREE.MeshPhysicalMaterial({
-        color: 0x303040,
-        metalness: 0.75,
-        roughness: 0.3,
-        emissive: 0x181830,
-        emissiveIntensity: 0.35,
-        clearcoat: 0.5,
-        clearcoatRoughness: 0.15,
-    });
-
-    const handJointMaterial = new THREE.MeshStandardMaterial({
-        color: 0x00f0ff,
-        metalness: 0.6,
-        roughness: 0.3,
-        emissive: 0x00f0ff,
-        emissiveIntensity: 0.8,
-        transparent: true,
-        opacity: 0.8,
-    });
-
-    // ── Helper: Create tube along curve ──
-    function createTube(points, radius, material, segments = 20) {
-        const curve = new THREE.CatmullRomCurve3(points);
-        const geo = new THREE.TubeGeometry(curve, segments, radius, 8, false);
-        return new THREE.Mesh(geo, material);
+      }
     }
 
-    function createTubeLine(points, radius, material, segments = 20) {
-        const curve = new THREE.CatmullRomCurve3(points);
-        const geo = new THREE.TubeGeometry(curve, segments, radius, 6, false);
-        return new THREE.Mesh(geo, material);
+    x *= taperScale;
+    z *= taperScale;
+
+    // 3. Left side slightly larger
+    if (x < 0) {
+      x *= 1.08;
+      z *= 1.04;
     }
 
-    // ── Build Anatomical Heart ──
-    const heartGroup = new THREE.Group();
-
-    // -- Right Ventricle (lower right, bulkier) --
-    const rvGeo = new THREE.SphereGeometry(0.75, 32, 32);
-    rvGeo.scale(0.8, 1.1, 0.75);
-    const rightVentricle = new THREE.Mesh(rvGeo, heartMaterial);
-    rightVentricle.position.set(0.35, -0.3, 0.15);
-    heartGroup.add(rightVentricle);
-    // wireframe
-    const rvWire = new THREE.Mesh(rvGeo.clone(), wireframeMaterial);
-    rvWire.position.copy(rightVentricle.position);
-    rvWire.scale.multiplyScalar(1.01);
-    heartGroup.add(rvWire);
-
-    // -- Left Ventricle (lower left, more pointed) --
-    const lvGeo = new THREE.SphereGeometry(0.7, 32, 32);
-    lvGeo.scale(0.75, 1.2, 0.8);
-    const leftVentricle = new THREE.Mesh(lvGeo, heartMaterial);
-    leftVentricle.position.set(-0.3, -0.35, -0.05);
-    heartGroup.add(leftVentricle);
-    const lvWire = new THREE.Mesh(lvGeo.clone(), wireframeMaterial);
-    lvWire.position.copy(leftVentricle.position);
-    lvWire.scale.multiplyScalar(1.01);
-    heartGroup.add(lvWire);
-
-    // -- Ventricular septum (merge between ventricles) --
-    const septumGeo = new THREE.SphereGeometry(0.5, 24, 24);
-    septumGeo.scale(0.4, 1.0, 0.7);
-    const septum = new THREE.Mesh(septumGeo, heartMaterialDark);
-    septum.position.set(0.05, -0.25, 0.05);
-    heartGroup.add(septum);
-
-    // -- Right Atrium (upper right) --
-    const raGeo = new THREE.SphereGeometry(0.55, 32, 32);
-    raGeo.scale(0.8, 0.7, 0.7);
-    const rightAtrium = new THREE.Mesh(raGeo, heartMaterial);
-    rightAtrium.position.set(0.55, 0.6, 0.15);
-    heartGroup.add(rightAtrium);
-    const raWire = new THREE.Mesh(raGeo.clone(), wireframeMaterial);
-    raWire.position.copy(rightAtrium.position);
-    raWire.scale.multiplyScalar(1.01);
-    heartGroup.add(raWire);
-
-    // -- Left Atrium (upper left, slightly behind) --
-    const laGeo = new THREE.SphereGeometry(0.5, 32, 32);
-    laGeo.scale(0.75, 0.65, 0.8);
-    const leftAtrium = new THREE.Mesh(laGeo, heartMaterial);
-    leftAtrium.position.set(-0.35, 0.65, -0.2);
-    heartGroup.add(leftAtrium);
-    const laWire = new THREE.Mesh(laGeo.clone(), wireframeMaterial);
-    laWire.position.copy(leftAtrium.position);
-    laWire.scale.multiplyScalar(1.01);
-    heartGroup.add(laWire);
-
-    // -- Atrial connection / base mass --
-    const baseGeo = new THREE.SphereGeometry(0.65, 32, 32);
-    baseGeo.scale(1.0, 0.5, 0.8);
-    const baseMass = new THREE.Mesh(baseGeo, heartMaterialDark);
-    baseMass.position.set(0.1, 0.25, 0.0);
-    heartGroup.add(baseMass);
-
-    // -- Apex (bottom tip) --
-    const apexGeo = new THREE.ConeGeometry(0.35, 0.6, 16);
-    const apex = new THREE.Mesh(apexGeo, heartMaterial);
-    apex.position.set(-0.05, -1.15, 0.05);
-    apex.rotation.z = 0.15;
-    heartGroup.add(apex);
-
-    // ── Major Vessels ──
-
-    // -- Aorta (主动脉) — large, arching from center-top to the left --
-    const aorta = createTube([
-        new THREE.Vector3(-0.1, 0.7, -0.05),
-        new THREE.Vector3(-0.1, 1.2, 0.0),
-        new THREE.Vector3(0.0, 1.6, 0.05),
-        new THREE.Vector3(0.3, 1.85, 0.0),
-        new THREE.Vector3(0.7, 1.8, -0.1),
-        new THREE.Vector3(1.0, 1.5, -0.2),
-        new THREE.Vector3(1.1, 1.1, -0.3),
-    ], 0.18, vesselMaterial, 32);
-    heartGroup.add(aorta);
-    // Aorta wireframe
-    const aortaWire = createTube([
-        new THREE.Vector3(-0.1, 0.7, -0.05),
-        new THREE.Vector3(-0.1, 1.2, 0.0),
-        new THREE.Vector3(0.0, 1.6, 0.05),
-        new THREE.Vector3(0.3, 1.85, 0.0),
-        new THREE.Vector3(0.7, 1.8, -0.1),
-        new THREE.Vector3(1.0, 1.5, -0.2),
-        new THREE.Vector3(1.1, 1.1, -0.3),
-    ], 0.19, wireframeMaterial, 32);
-    heartGroup.add(aortaWire);
-
-    // -- Pulmonary Artery (肺动脉) — from RV upward, branching left --
-    const pulmonaryArtery = createTube([
-        new THREE.Vector3(0.25, 0.6, 0.25),
-        new THREE.Vector3(0.15, 1.1, 0.35),
-        new THREE.Vector3(-0.1, 1.45, 0.3),
-        new THREE.Vector3(-0.5, 1.55, 0.15),
-        new THREE.Vector3(-0.85, 1.4, 0.0),
-    ], 0.14, vesselMaterial, 24);
-    heartGroup.add(pulmonaryArtery);
-    // PA branch
-    const paBranch = createTube([
-        new THREE.Vector3(-0.1, 1.45, 0.3),
-        new THREE.Vector3(0.1, 1.6, 0.35),
-        new THREE.Vector3(0.4, 1.55, 0.25),
-    ], 0.09, vesselMaterial, 16);
-    heartGroup.add(paBranch);
-
-    // -- Superior Vena Cava (上腔静脉) --
-    const svc = createTube([
-        new THREE.Vector3(0.55, 0.8, 0.1),
-        new THREE.Vector3(0.6, 1.2, 0.12),
-        new THREE.Vector3(0.65, 1.6, 0.08),
-        new THREE.Vector3(0.7, 2.0, 0.0),
-    ], 0.12, vesselMaterial, 20);
-    heartGroup.add(svc);
-
-    // -- Inferior Vena Cava (下腔静脉) --
-    const ivc = createTube([
-        new THREE.Vector3(0.5, 0.3, 0.08),
-        new THREE.Vector3(0.6, -0.1, 0.15),
-        new THREE.Vector3(0.7, -0.5, 0.1),
-        new THREE.Vector3(0.75, -0.9, 0.0),
-    ], 0.11, vesselMaterial, 20);
-    heartGroup.add(ivc);
-
-    // -- Pulmonary Veins (肺静脉) — entering left atrium --
-    const pv1 = createTube([
-        new THREE.Vector3(-0.35, 0.65, -0.2),
-        new THREE.Vector3(-0.6, 0.85, -0.45),
-        new THREE.Vector3(-0.85, 1.0, -0.6),
-    ], 0.07, vesselMaterial, 16);
-    heartGroup.add(pv1);
-    const pv2 = createTube([
-        new THREE.Vector3(-0.35, 0.7, -0.15),
-        new THREE.Vector3(-0.65, 0.95, -0.3),
-        new THREE.Vector3(-0.9, 1.1, -0.4),
-    ], 0.07, vesselMaterial, 16);
-    heartGroup.add(pv2);
-
-    // ── Coronary Arteries (glowing lines on surface) ──
-    // Left anterior descending
-    const lad = createTubeLine([
-        new THREE.Vector3(-0.1, 0.5, 0.4),
-        new THREE.Vector3(-0.15, 0.2, 0.55),
-        new THREE.Vector3(-0.1, -0.15, 0.6),
-        new THREE.Vector3(-0.05, -0.5, 0.5),
-        new THREE.Vector3(0.0, -0.85, 0.35),
-    ], 0.025, arteryGlowMaterial, 20);
-    heartGroup.add(lad);
-
-    // Right coronary artery
-    const rca = createTubeLine([
-        new THREE.Vector3(0.15, 0.6, 0.35),
-        new THREE.Vector3(0.5, 0.4, 0.45),
-        new THREE.Vector3(0.7, 0.1, 0.4),
-        new THREE.Vector3(0.65, -0.25, 0.3),
-        new THREE.Vector3(0.45, -0.55, 0.15),
-    ], 0.025, arteryGlowMaterial, 20);
-    heartGroup.add(rca);
-
-    // Circumflex artery
-    const cxa = createTubeLine([
-        new THREE.Vector3(-0.1, 0.5, 0.4),
-        new THREE.Vector3(-0.4, 0.35, 0.35),
-        new THREE.Vector3(-0.55, 0.1, 0.2),
-        new THREE.Vector3(-0.5, -0.2, 0.0),
-        new THREE.Vector3(-0.35, -0.5, -0.15),
-    ], 0.02, arteryGlowMaterial, 20);
-    heartGroup.add(cxa);
-
-    // Vein lines (cyan glow)
-    const vein1 = createTubeLine([
-        new THREE.Vector3(0.3, 0.5, -0.35),
-        new THREE.Vector3(0.35, 0.15, -0.45),
-        new THREE.Vector3(0.25, -0.2, -0.4),
-        new THREE.Vector3(0.1, -0.55, -0.25),
-    ], 0.02, veinGlowMaterial, 16);
-    heartGroup.add(vein1);
-
-    const vein2 = createTubeLine([
-        new THREE.Vector3(-0.2, 0.4, -0.35),
-        new THREE.Vector3(-0.3, 0.1, -0.45),
-        new THREE.Vector3(-0.25, -0.25, -0.4),
-        new THREE.Vector3(-0.15, -0.6, -0.3),
-    ], 0.02, veinGlowMaterial, 16);
-    heartGroup.add(vein2);
-
-    // Small surface detail veins
-    for (let i = 0; i < 8; i++) {
-        const angle = (i / 8) * Math.PI * 2;
-        const r = 0.4 + Math.random() * 0.3;
-        const pts = [];
-        for (let j = 0; j < 4; j++) {
-            const t = j / 3;
-            pts.push(new THREE.Vector3(
-                Math.cos(angle + t * 0.5) * r * (1 - t * 0.3),
-                0.3 - t * 1.0,
-                Math.sin(angle + t * 0.5) * r * (1 - t * 0.3)
-            ));
-        }
-        const mat = i % 2 === 0 ? veinGlowMaterial : arteryGlowMaterial;
-        const vein = createTubeLine(pts, 0.012, mat, 10);
-        heartGroup.add(vein);
+    // 4. Interventricular groove (sulcus) down the front
+    let grooveDepth = 0.0;
+    let frontness = nz; // positive = front
+    if (frontness > 0.2 && Math.abs(nx) < 0.25) {
+      let gx = 1.0 - Math.abs(nx) / 0.25;
+      let gf = (frontness - 0.2) / 0.8;
+      // Groove runs from top to bottom
+      grooveDepth = gx * gx * gf * 0.12;
+      z -= grooveDepth;
     }
 
-    // Position and orient the heart
-    heartGroup.rotation.set(0, 0, 0.15); // slight tilt
-    heartGroup.position.set(0.3, 0, 0);
-
-    // ── Main Group (heart + hand) ──
-    const mainGroup = new THREE.Group();
-    mainGroup.add(heartGroup);
-
-    // ── Build Cybernetic Hand (左手) ──
-    const handGroup = new THREE.Group();
-
-    // Palm
-    const palmGeo = new THREE.BoxGeometry(0.7, 0.35, 0.9);
-    palmGeo.translate(0, 0, 0);
-    const palm = new THREE.Mesh(palmGeo, handMaterial);
-    // Round the palm a bit
-    const palmRound = new THREE.Mesh(
-        new THREE.SphereGeometry(0.45, 16, 16).scale(0.8, 0.4, 1.0) || new THREE.SphereGeometry(0.45, 16, 16),
-        handMaterial
-    );
-
-    // Use a box + sphere combo for palm
-    const palmBox = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.3, 0.85), handMaterial);
-    palmBox.position.set(0, 0, 0);
-    handGroup.add(palmBox);
-
-    const palmCurve = new THREE.Mesh(
-        new THREE.SphereGeometry(0.42, 16, 12),
-        handMaterial
-    );
-    palmCurve.scale.set(0.9, 0.35, 1.05);
-    palmCurve.position.set(0.05, 0.02, 0.05);
-    handGroup.add(palmCurve);
-
-    // Finger builder
-    function createFinger(length, thickness, segments, curveAmount) {
-        const finger = new THREE.Group();
-        let yOff = 0;
-        for (let i = 0; i < segments; i++) {
-            const segLen = length / segments;
-            const t = i / segments;
-
-            // Segment cylinder
-            const segGeo = new THREE.CylinderGeometry(
-                thickness * (1 - t * 0.25),
-                thickness * (1 - (t + 1/segments) * 0.25),
-                segLen, 8
-            );
-            const seg = new THREE.Mesh(segGeo, handMaterial);
-            seg.position.y = yOff + segLen / 2;
-            seg.rotation.x = curveAmount * t;
-            finger.add(seg);
-
-            // Joint sphere (glowing)
-            if (i < segments - 1) {
-                const joint = new THREE.Mesh(
-                    new THREE.SphereGeometry(thickness * (1 - t * 0.2) * 1.1, 8, 8),
-                    handJointMaterial
-                );
-                joint.position.y = yOff + segLen;
-                finger.add(joint);
-            }
-
-            yOff += segLen;
-        }
-        // Fingertip
-        const tipGeo = new THREE.SphereGeometry(thickness * 0.6, 8, 8);
-        const tip = new THREE.Mesh(tipGeo, handMaterial);
-        tip.position.y = yOff;
-        finger.add(tip);
-
-        return finger;
+    // Also a slight groove on the back (posterior interventricular)
+    if (frontness < -0.2 && Math.abs(nx) < 0.2) {
+      let gx = 1.0 - Math.abs(nx) / 0.2;
+      let gf = (-frontness - 0.2) / 0.8;
+      z += gx * gx * gf * 0.06;
     }
 
-    // Finger positions — gripping around heart
-    // Index finger
-    const indexFinger = createFinger(0.8, 0.065, 3, 0.4);
-    indexFinger.position.set(0.15, 0.15, 0.4);
-    indexFinger.rotation.set(-0.3, 0.1, 0.6);
-    handGroup.add(indexFinger);
+    // 5. Overall shape - slightly wider than tall, flatten front-back a bit
+    x *= 1.05;
+    z *= 0.9;
 
-    // Middle finger
-    const middleFinger = createFinger(0.85, 0.07, 3, 0.45);
-    middleFinger.position.set(0.05, 0.15, 0.15);
-    middleFinger.rotation.set(-0.1, 0.0, 0.65);
-    handGroup.add(middleFinger);
+    // 6. Slight organic noise displacement
+    let noiseVal = Math.sin(nx * 12.0 + ny * 8.0) * Math.cos(nz * 10.0 + nx * 6.0) * 0.015;
+    let noiseVal2 = Math.sin(ny * 15.0 + nz * 11.0) * Math.cos(nx * 9.0) * 0.01;
+    x += normals.getX(i) * (noiseVal + noiseVal2);
+    y += normals.getY(i) * (noiseVal + noiseVal2);
+    z += normals.getZ(i) * (noiseVal + noiseVal2);
 
+    pos.setXYZ(i, x, y, z);
+  }
+
+  geo.computeVertexNormals();
+
+  // Heart material - dark metallic purple/crimson
+  const heartMat = new THREE.MeshPhysicalMaterial({
+    color: 0x440022,
+    emissive: 0x330011,
+    emissiveIntensity: 0.3,
+    metalness: 0.6,
+    roughness: 0.35,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 1.0,
+  });
+
+  const heartMesh = new THREE.Mesh(geo, heartMat);
+  heartGroup.add(heartMesh);
+
+  // ── VESSELS from top ──
+
+  const vesselMat = new THREE.MeshPhysicalMaterial({
+    color: 0x550033,
+    emissive: 0x220011,
+    emissiveIntensity: 0.2,
+    metalness: 0.5,
+    roughness: 0.4,
+    clearcoat: 0.6,
+  });
+
+  // Aorta - thick, curves to the right
+  const aortaPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.15, 0.85, 0.05),
+    new THREE.Vector3(0.15, 1.3, 0.1),
+    new THREE.Vector3(0.25, 1.6, 0.0),
+    new THREE.Vector3(0.5, 1.7, -0.1),
+    new THREE.Vector3(0.7, 1.55, -0.2),
+    new THREE.Vector3(0.75, 1.3, -0.3),
+  ]);
+  const aortaGeo = new THREE.TubeGeometry(aortaPath, 32, 0.14, 16, false);
+  const aorta = new THREE.Mesh(aortaGeo, vesselMat);
+  heartGroup.add(aorta);
+
+  // Pulmonary artery - curves to left
+  const pulPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.1, 0.8, 0.15),
+    new THREE.Vector3(-0.15, 1.2, 0.2),
+    new THREE.Vector3(-0.3, 1.45, 0.15),
+    new THREE.Vector3(-0.55, 1.5, 0.0),
+    new THREE.Vector3(-0.7, 1.35, -0.15),
+  ]);
+  const pulGeo = new THREE.TubeGeometry(pulPath, 28, 0.11, 14, false);
+  const pulArtery = new THREE.Mesh(pulGeo, vesselMat);
+  heartGroup.add(pulArtery);
+
+  // Superior vena cava - right side
+  const svcPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.4, 0.7, -0.1),
+    new THREE.Vector3(0.5, 1.1, -0.15),
+    new THREE.Vector3(0.5, 1.5, -0.2),
+    new THREE.Vector3(0.45, 1.8, -0.25),
+  ]);
+  const svcGeo = new THREE.TubeGeometry(svcPath, 24, 0.09, 12, false);
+  const svc = new THREE.Mesh(svcGeo, vesselMat);
+  heartGroup.add(svc);
+
+  // Inferior vena cava (shorter, at back-bottom)
+  const ivcPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.35, 0.5, -0.25),
+    new THREE.Vector3(0.4, 0.1, -0.3),
+    new THREE.Vector3(0.45, -0.2, -0.35),
+  ]);
+  const ivcGeo = new THREE.TubeGeometry(ivcPath, 20, 0.08, 10, false);
+  const ivc = new THREE.Mesh(ivcGeo, vesselMat);
+  heartGroup.add(ivc);
+
+  // ── CORONARY ARTERIES (thin glowing tubes on surface) ──
+  const coronaryMat = new THREE.MeshBasicMaterial({
+    color: 0xff2266,
+    transparent: true,
+    opacity: 0.8,
+  });
+
+  // Left anterior descending - follows the front groove
+  const ladPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.0, 0.7, 0.85),
+    new THREE.Vector3(0.02, 0.4, 0.92),
+    new THREE.Vector3(0.0, 0.0, 0.88),
+    new THREE.Vector3(-0.02, -0.3, 0.78),
+    new THREE.Vector3(-0.04, -0.6, 0.55),
+    new THREE.Vector3(-0.02, -0.85, 0.3),
+  ]);
+  const ladGeo = new THREE.TubeGeometry(ladPath, 30, 0.018, 8, false);
+  const lad = new THREE.Mesh(ladGeo, coronaryMat.clone());
+  heartGroup.add(lad);
+
+  // Circumflex - wraps around left side
+  const cxPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.15, 0.6, 0.8),
+    new THREE.Vector3(-0.6, 0.4, 0.65),
+    new THREE.Vector3(-0.85, 0.2, 0.3),
+    new THREE.Vector3(-0.9, 0.0, -0.1),
+    new THREE.Vector3(-0.75, -0.2, -0.4),
+  ]);
+  const cxGeo = new THREE.TubeGeometry(cxPath, 28, 0.016, 8, false);
+  const cx = new THREE.Mesh(cxGeo, coronaryMat.clone());
+  heartGroup.add(cx);
+
+  // Right coronary - wraps around right side
+  const rcaPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.3, 0.65, 0.75),
+    new THREE.Vector3(0.7, 0.45, 0.55),
+    new THREE.Vector3(0.9, 0.2, 0.2),
+    new THREE.Vector3(0.85, 0.0, -0.2),
+    new THREE.Vector3(0.65, -0.2, -0.45),
+    new THREE.Vector3(0.3, -0.4, -0.55),
+  ]);
+  const rcaGeo = new THREE.TubeGeometry(rcaPath, 28, 0.016, 8, false);
+  const rca = new THREE.Mesh(rcaGeo, coronaryMat.clone());
+  heartGroup.add(rca);
+
+  // Store coronary refs for animation
+  heartGroup.userData.coronaries = [lad, cx, rca];
+  heartGroup.userData.heartMesh = heartMesh;
+
+  return heartGroup;
+}
+
+// ──────────────────────────────────────────
+// HAND - Giant cybernetic left hand gripping
+// ──────────────────────────────────────────
+function createHand() {
+  const handGroup = new THREE.Group();
+
+  const skinMat = new THREE.MeshPhysicalMaterial({
+    color: 0x2a2a35,
+    emissive: 0x0a0a12,
+    emissiveIntensity: 0.1,
+    metalness: 0.85,
+    roughness: 0.3,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.3,
+  });
+
+  const jointMat = new THREE.MeshBasicMaterial({
+    color: 0x00f0ff,
+    transparent: true,
+    opacity: 0.7,
+  });
+
+  const jointMat2 = new THREE.MeshBasicMaterial({
+    color: 0xff00aa,
+    transparent: true,
+    opacity: 0.5,
+  });
+
+  // Helper: create a phalanx (finger segment)
+  function createPhalanx(length, radiusTop, radiusBottom) {
+    // Use capsule-like shape: cylinder with sphere caps
+    const seg = new THREE.Group();
+    const cylGeo = new THREE.CylinderGeometry(radiusTop, radiusBottom, length, 12, 1);
+    const cyl = new THREE.Mesh(cylGeo, skinMat);
+    cyl.position.y = length / 2;
+    seg.add(cyl);
+
+    // Round cap at tip
+    const capGeo = new THREE.SphereGeometry(radiusTop, 10, 8);
+    const cap = new THREE.Mesh(capGeo, skinMat);
+    cap.position.y = length;
+    seg.add(cap);
+
+    // Joint ring at base
+    const ringGeo = new THREE.TorusGeometry(radiusBottom * 1.15, 0.012, 8, 16);
+    const ring = new THREE.Mesh(ringGeo, jointMat);
+    ring.rotation.x = Math.PI / 2;
+    seg.add(ring);
+
+    seg.userData.length = length;
+    return seg;
+  }
+
+  // Build a finger with 3 phalanges (or 2 for thumb)
+  // curls: array of rotation angles for each joint
+  function createFinger(lengths, radii, curls, spreadAngle) {
+    const fingerGroup = new THREE.Group();
+    let current = fingerGroup;
+
+    for (let i = 0; i < lengths.length; i++) {
+      const phalanx = createPhalanx(lengths[i], radii[i], radii[i] * 1.05);
+
+      if (i === 0) {
+        phalanx.rotation.x = curls[i];
+        fingerGroup.add(phalanx);
+      } else {
+        // Position at tip of previous phalanx
+        const joint = new THREE.Group();
+        joint.position.y = lengths[i - 1];
+        joint.rotation.x = curls[i];
+        current.children[0].parent.add(joint); // add to previous phalanx group
+        joint.add(phalanx);
+      }
+      current = phalanx;
+    }
+
+    fingerGroup.rotation.z = spreadAngle;
+    return fingerGroup;
+  }
+
+  // ── PALM ──
+  // Wide, thick rounded palm
+  const palmGeo = new THREE.BoxGeometry(1.8, 1.6, 0.7, 8, 8, 4);
+  // Round the palm edges
+  const palmPos = palmGeo.attributes.position;
+  for (let i = 0; i < palmPos.count; i++) {
+    let x = palmPos.getX(i);
+    let y = palmPos.getY(i);
+    let z = palmPos.getZ(i);
+    // Soften corners
+    const dx = Math.abs(x) / 0.9;
+    const dy = Math.abs(y) / 0.8;
+    const dz = Math.abs(z) / 0.35;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d > 1.0) {
+      const scale = 1.0 / d;
+      x *= scale;
+      y *= scale;
+      z *= scale;
+    }
+    // Cup the palm slightly
+    z -= (1.0 - (x / 0.9) * (x / 0.9)) * 0.15;
+    palmPos.setXYZ(i, x, y, z);
+  }
+  palmGeo.computeVertexNormals();
+  const palm = new THREE.Mesh(palmGeo, skinMat);
+  handGroup.add(palm);
+
+  // Palm accent lines (cybernetic details)
+  for (let i = 0; i < 3; i++) {
+    const lineGeo = new THREE.BoxGeometry(1.2 - i * 0.2, 0.01, 0.015);
+    const line = new THREE.Mesh(lineGeo, jointMat2);
+    line.position.set(-0.1, 0.2 - i * 0.3, 0.36);
+    handGroup.add(line);
+  }
+
+  // ── FINGERS ──
+  // Finger configurations: [lengths], [radii], [curl angles], spreadZ
+  // Index, Middle, Ring, Pinky - gripping around the heart
+  // These curl INWARD (negative X rotation = curl forward)
+
+  const fingerConfigs = [
+    // Index finger - slightly shorter than middle
+    { lengths: [0.45, 0.35, 0.28], radii: [0.1, 0.09, 0.08], curls: [-0.8, -0.9, -0.7], spread: 0.15, pos: [0.6, 0.75, 0.1] },
+    // Middle finger - longest
+    { lengths: [0.5, 0.38, 0.3], radii: [0.105, 0.095, 0.085], curls: [-0.85, -0.95, -0.8], spread: 0.05, pos: [0.2, 0.8, 0.15] },
     // Ring finger
-    const ringFinger = createFinger(0.75, 0.065, 3, 0.5);
-    ringFinger.position.set(-0.05, 0.15, -0.1);
-    ringFinger.rotation.set(0.15, -0.1, 0.7);
-    handGroup.add(ringFinger);
+    { lengths: [0.45, 0.35, 0.27], radii: [0.095, 0.085, 0.075], curls: [-0.8, -0.9, -0.75], spread: -0.05, pos: [-0.2, 0.75, 0.12] },
+    // Pinky - shortest
+    { lengths: [0.35, 0.28, 0.22], radii: [0.08, 0.07, 0.065], curls: [-0.85, -0.95, -0.8], spread: -0.18, pos: [-0.6, 0.65, 0.08] },
+  ];
 
-    // Pinky finger
-    const pinkyFinger = createFinger(0.6, 0.055, 3, 0.55);
-    pinkyFinger.position.set(-0.15, 0.12, -0.32);
-    pinkyFinger.rotation.set(0.3, -0.15, 0.75);
-    handGroup.add(pinkyFinger);
+  const fingers = [];
 
-    // Thumb (opposing, gripping from the other side)
-    const thumb = createFinger(0.6, 0.08, 2, 0.3);
-    thumb.position.set(0.3, 0.1, 0.55);
-    thumb.rotation.set(-0.8, 0.6, -0.3);
-    handGroup.add(thumb);
+  fingerConfigs.forEach(cfg => {
+    const finger = new THREE.Group();
 
-    // Wrist + forearm extending left
-    const wristGeo = new THREE.CylinderGeometry(0.2, 0.22, 0.4, 12);
-    const wrist = new THREE.Mesh(wristGeo, handMaterial);
-    wrist.position.set(-0.45, 0, 0.05);
-    wrist.rotation.z = Math.PI / 2;
-    handGroup.add(wrist);
+    let currentGroup = finger;
+    for (let i = 0; i < cfg.lengths.length; i++) {
+      const phalanx = createPhalanx(cfg.lengths[i], cfg.radii[i], cfg.radii[i] * 1.05);
 
-    // Wrist joint glow ring
-    const wristRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.22, 0.02, 8, 24),
-        handJointMaterial
-    );
-    wristRing.position.set(-0.45, 0, 0.05);
-    wristRing.rotation.y = Math.PI / 2;
-    handGroup.add(wristRing);
+      if (i === 0) {
+        phalanx.rotation.x = cfg.curls[i];
+        currentGroup.add(phalanx);
+      } else {
+        const joint = new THREE.Group();
+        joint.position.y = cfg.lengths[i - 1];
+        joint.rotation.x = cfg.curls[i];
+        currentGroup.add(joint);
+        joint.add(phalanx);
+        currentGroup = joint;
+      }
+      currentGroup = phalanx;
+    }
 
-    // Forearm
-    const forearmGeo = new THREE.CylinderGeometry(0.22, 0.25, 2.5, 12);
-    const forearm = new THREE.Mesh(forearmGeo, handMaterial);
-    forearm.position.set(-1.9, 0, 0.05);
-    forearm.rotation.z = Math.PI / 2;
-    handGroup.add(forearm);
+    finger.rotation.z = cfg.spread;
+    finger.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+    handGroup.add(finger);
+    fingers.push(finger);
+  });
 
-    // Forearm detail lines / rings
+  // ── THUMB (2 phalanges, on opposite side) ──
+  const thumb = new THREE.Group();
+  const thumbCfg = { lengths: [0.4, 0.32], radii: [0.13, 0.11], curls: [-0.5, -0.6] };
+
+  let thumbCurrent = thumb;
+  for (let i = 0; i < thumbCfg.lengths.length; i++) {
+    const phalanx = createPhalanx(thumbCfg.lengths[i], thumbCfg.radii[i], thumbCfg.radii[i] * 1.05);
+    if (i === 0) {
+      phalanx.rotation.x = thumbCfg.curls[i];
+      thumbCurrent.add(phalanx);
+    } else {
+      const joint = new THREE.Group();
+      joint.position.y = thumbCfg.lengths[i - 1];
+      joint.rotation.x = thumbCfg.curls[i];
+      thumbCurrent.add(joint);
+      joint.add(phalanx);
+      thumbCurrent = joint;
+    }
+    thumbCurrent = phalanx;
+  }
+
+  thumb.position.set(0.85, -0.1, 0.25);
+  thumb.rotation.set(-0.2, 0.6, -1.1);
+  handGroup.add(thumb);
+  fingers.push(thumb);
+
+  // ── WRIST & FOREARM ──
+  const wristGeo = new THREE.CylinderGeometry(0.45, 0.5, 0.6, 12);
+  const wrist = new THREE.Mesh(wristGeo, skinMat);
+  wrist.position.set(0, -1.1, 0);
+  handGroup.add(wrist);
+
+  // Wrist joint ring
+  const wristRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.5, 0.02, 8, 24),
+    jointMat
+  );
+  wristRing.position.set(0, -0.8, 0);
+  wristRing.rotation.x = Math.PI / 2;
+  handGroup.add(wristRing);
+
+  // Forearm - extends off-screen to the left
+  const forearmPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -1.4, 0),
+    new THREE.Vector3(-0.5, -1.8, -0.1),
+    new THREE.Vector3(-1.5, -2.2, -0.2),
+    new THREE.Vector3(-3.5, -2.5, -0.3),
+    new THREE.Vector3(-6, -2.6, -0.3),
+  ]);
+  const forearmGeo = new THREE.TubeGeometry(forearmPath, 32, 0.42, 12, false);
+  const forearm = new THREE.Mesh(forearmGeo, skinMat);
+  handGroup.add(forearm);
+
+  // Forearm accent rings
+  for (let i = 0; i < 4; i++) {
+    const t = 0.1 + i * 0.15;
+    const pt = forearmPath.getPointAt(t);
+    const ringGeo2 = new THREE.TorusGeometry(0.47, 0.015, 8, 20);
+    const ring2 = new THREE.Mesh(ringGeo2, i % 2 === 0 ? jointMat : jointMat2);
+    ring2.position.copy(pt);
+    ring2.lookAt(forearmPath.getPointAt(Math.min(t + 0.05, 1.0)));
+    handGroup.add(ring2);
+  }
+
+  handGroup.userData.fingers = fingers;
+  return handGroup;
+}
+
+// ──────────────────────────────────────────
+// BUILD HEART + HAND
+// ──────────────────────────────────────────
+const heartGroup = createHeart();
+heartGroup.scale.set(1.15, 1.15, 1.15);
+mainGroup.add(heartGroup);
+
+const handGroup = createHand();
+// Position hand so palm is behind heart, fingers wrap around it
+handGroup.position.set(-0.2, -0.2, -0.1);
+handGroup.rotation.set(0.15, 0.1, 0.05);
+handGroup.scale.set(1.3, 1.3, 1.3);
+mainGroup.add(handGroup);
+
+// ──────────────────────────────────────────
+// LIQUID DROPS
+// ──────────────────────────────────────────
+const drops = [];
+const dropPool = [];
+const MAX_DROPS = 6;
+
+const dropMat = new THREE.MeshPhysicalMaterial({
+  color: 0x88ccff,
+  emissive: 0x003355,
+  emissiveIntensity: 0.3,
+  metalness: 0.0,
+  roughness: 0.05,
+  transmission: 0.9,
+  thickness: 0.5,
+  ior: 1.4,
+  transparent: true,
+  opacity: 0.6,
+  clearcoat: 1.0,
+});
+
+const dropGeo = new THREE.SphereGeometry(0.04, 12, 8);
+
+// Trail material
+const trailMat = new THREE.MeshBasicMaterial({
+  color: 0x44aaff,
+  transparent: true,
+  opacity: 0.15,
+});
+
+function spawnDrop() {
+  if (drops.length >= MAX_DROPS) return;
+
+  // Random point on lower half of heart
+  const theta = Math.random() * Math.PI * 2;
+  const y = -0.2 - Math.random() * 0.7;
+  const r = 0.7 + Math.random() * 0.2;
+  const x = Math.cos(theta) * r * (1.0 + y * 0.3);
+  const z = Math.sin(theta) * r * 0.85 * (1.0 + y * 0.3);
+
+  let drop;
+  if (dropPool.length > 0) {
+    drop = dropPool.pop();
+    drop.mesh.visible = true;
+    drop.trail.forEach(t => { t.visible = true; });
+  } else {
+    const mesh = new THREE.Mesh(dropGeo, dropMat.clone());
+    // Trail segments
+    const trail = [];
     for (let i = 0; i < 5; i++) {
-        const detailRing = new THREE.Mesh(
-            new THREE.TorusGeometry(0.24 + i * 0.003, 0.012, 8, 24),
-            veinGlowMaterial
-        );
-        detailRing.position.set(-0.7 - i * 0.35, 0, 0.05);
-        detailRing.rotation.y = Math.PI / 2;
-        handGroup.add(detailRing);
+      const tGeo = new THREE.SphereGeometry(0.02 - i * 0.003, 6, 4);
+      const tMesh = new THREE.Mesh(tGeo, trailMat.clone());
+      tMesh.visible = false;
+      mainGroup.add(tMesh);
+      trail.push(tMesh);
     }
+    mainGroup.add(mesh);
+    drop = { mesh, trail, positions: [] };
+  }
 
-    // Forearm edge glow lines (make arm silhouette visible)
-    const armLine1 = createTubeLine([
-        new THREE.Vector3(-0.4, 0.22, 0.05),
-        new THREE.Vector3(-1.0, 0.23, 0.05),
-        new THREE.Vector3(-2.0, 0.25, 0.05),
-        new THREE.Vector3(-3.0, 0.26, 0.05),
-    ], 0.01, veinGlowMaterial, 12);
-    handGroup.add(armLine1);
+  drop.mesh.position.set(x, y, z);
+  drop.mesh.scale.set(0.1, 0.1, 0.1);
+  drop.phase = 'forming'; // forming -> falling -> fading
+  drop.formTime = 0;
+  drop.velocity = 0;
+  drop.age = 0;
+  drop.positions = [];
+  drop.trail.forEach(t => { t.visible = false; t.material.opacity = 0.15; });
 
-    const armLine2 = createTubeLine([
-        new THREE.Vector3(-0.4, -0.22, 0.05),
-        new THREE.Vector3(-1.0, -0.23, 0.05),
-        new THREE.Vector3(-2.0, -0.25, 0.05),
-        new THREE.Vector3(-3.0, -0.26, 0.05),
-    ], 0.01, veinGlowMaterial, 12)
-    handGroup.add(armLine2);
+  drops.push(drop);
+}
 
-    // Position hand to grip heart
-    handGroup.position.set(-1.5, 0.1, 0.5);
-    handGroup.rotation.set(0.1, 0.4, -0.1);
-    mainGroup.add(handGroup);
+function updateDrops(dt, beatPhase) {
+  // Spawn new drops periodically
+  if (Math.random() < dt * 1.2 && drops.length < MAX_DROPS) {
+    spawnDrop();
+  }
 
-    scene.add(mainGroup);
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const drop = drops[i];
+    drop.age += dt;
 
-    // ── Grid Plane ──
-    const gridHelper = new THREE.GridHelper(30, 60, 0x00f0ff, 0x00f0ff);
-    gridHelper.material.transparent = true;
-    gridHelper.material.opacity = 0.06;
-    gridHelper.position.y = -3;
-    scene.add(gridHelper);
+    if (drop.phase === 'forming') {
+      drop.formTime += dt;
+      // Grow
+      const s = Math.min(drop.formTime / 1.5, 1.0);
+      drop.mesh.scale.set(s, s * 1.2, s);
 
-    // Holographic plane
-    const holoPlaneGeo = new THREE.PlaneGeometry(30, 30);
-    const holoPlaneMat = new THREE.MeshBasicMaterial({
-        color: 0x00f0ff,
-        transparent: true,
-        opacity: 0.015,
-        side: THREE.DoubleSide,
+      // Heartbeat shudder
+      if (beatPhase < 0.15) {
+        drop.mesh.position.y += Math.sin(beatPhase * 40) * 0.002;
+      }
+
+      if (drop.formTime > 1.5 + Math.random() * 0.5) {
+        drop.phase = 'falling';
+        drop.velocity = 0;
+      }
+    } else if (drop.phase === 'falling') {
+      // Gravity
+      drop.velocity += 2.5 * dt;
+      drop.mesh.position.y -= drop.velocity * dt;
+
+      // Stretch vertically as speed increases
+      const stretch = 1.0 + drop.velocity * 0.2;
+      drop.mesh.scale.set(1.0 / Math.sqrt(stretch), stretch, 1.0 / Math.sqrt(stretch));
+
+      // Record trail positions
+      drop.positions.unshift(drop.mesh.position.clone());
+      if (drop.positions.length > 5) drop.positions.pop();
+
+      // Update trail
+      for (let j = 0; j < drop.trail.length; j++) {
+        if (j < drop.positions.length) {
+          drop.trail[j].visible = true;
+          drop.trail[j].position.copy(drop.positions[j]);
+          drop.trail[j].material.opacity = 0.12 * (1.0 - j / drop.trail.length);
+        }
+      }
+
+      // Reached bottom
+      if (drop.mesh.position.y < -3.5) {
+        drop.phase = 'fading';
+        drop.fadeTime = 0;
+      }
+    } else if (drop.phase === 'fading') {
+      drop.fadeTime += dt;
+      // Expand and fade (splash)
+      const f = drop.fadeTime / 0.5;
+      const s = 1.0 + f * 2.0;
+      drop.mesh.scale.set(s, 0.3, s);
+      drop.mesh.material.opacity = 0.6 * (1.0 - f);
+
+      drop.trail.forEach(t => {
+        t.material.opacity *= 0.9;
+      });
+
+      if (drop.fadeTime > 0.5) {
+        // Recycle
+        drop.mesh.visible = false;
+        drop.trail.forEach(t => { t.visible = false; });
+        drops.splice(i, 1);
+        dropPool.push(drop);
+      }
+    }
+  }
+}
+
+// ──────────────────────────────────────────
+// PARTICLES
+// ──────────────────────────────────────────
+const particleCount = 800;
+const particleGeo = new THREE.BufferGeometry();
+const particlePositions = new Float32Array(particleCount * 3);
+const particleColors = new Float32Array(particleCount * 3);
+const particleVelocities = [];
+
+for (let i = 0; i < particleCount; i++) {
+  particlePositions[i * 3] = (Math.random() - 0.5) * 20;
+  particlePositions[i * 3 + 1] = (Math.random() - 0.5) * 20;
+  particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 20;
+
+  // Cyan or magenta
+  if (Math.random() > 0.5) {
+    particleColors[i * 3] = 0;
+    particleColors[i * 3 + 1] = 0.9 + Math.random() * 0.1;
+    particleColors[i * 3 + 2] = 1;
+  } else {
+    particleColors[i * 3] = 1;
+    particleColors[i * 3 + 1] = 0;
+    particleColors[i * 3 + 2] = 0.6 + Math.random() * 0.4;
+  }
+
+  particleVelocities.push({
+    x: (Math.random() - 0.5) * 0.01,
+    y: (Math.random() - 0.5) * 0.01,
+    z: (Math.random() - 0.5) * 0.01,
+  });
+}
+
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+particleGeo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
+
+const particleMat = new THREE.PointsMaterial({
+  size: 0.03,
+  vertexColors: true,
+  blending: THREE.AdditiveBlending,
+  transparent: true,
+  opacity: 0.6,
+  depthWrite: false,
+});
+
+const particles = new THREE.Points(particleGeo, particleMat);
+scene.add(particles);
+
+// ──────────────────────────────────────────
+// HOLOGRAPHIC GRID
+// ──────────────────────────────────────────
+const gridGeo = new THREE.PlaneGeometry(30, 30, 60, 60);
+const gridMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: { value: 0 },
+    uColor: { value: new THREE.Color(0x00f0ff) },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    varying float vDist;
+    void main() {
+      vUv = uv;
+      vec4 worldPos = modelMatrix * vec4(position, 1.0);
+      vDist = length(worldPos.xz);
+      gl_Position = projectionMatrix * viewMatrix * worldPos;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uColor;
+    varying vec2 vUv;
+    varying float vDist;
+    void main() {
+      vec2 grid = abs(fract(vUv * 30.0 - 0.5) - 0.5) / fwidth(vUv * 30.0);
+      float line = min(grid.x, grid.y);
+      float gridAlpha = 1.0 - min(line, 1.0);
+      float dist = smoothstep(15.0, 2.0, vDist);
+      float pulse = 0.5 + 0.5 * sin(vDist * 2.0 - uTime * 2.0);
+      float alpha = gridAlpha * dist * 0.25 * pulse;
+      gl_FragColor = vec4(uColor, alpha);
+    }
+  `,
+  transparent: true,
+  side: THREE.DoubleSide,
+  depthWrite: false,
+});
+
+const grid = new THREE.Mesh(gridGeo, gridMat);
+grid.rotation.x = -Math.PI / 2;
+grid.position.y = -3.5;
+scene.add(grid);
+
+// ──────────────────────────────────────────
+// PULSE RINGS
+// ──────────────────────────────────────────
+const pulseRings = [];
+function createPulseRing() {
+  const geo = new THREE.RingGeometry(0.1, 0.15, 64);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xff0066,
+    transparent: true,
+    opacity: 0.8,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const ring = new THREE.Mesh(geo, mat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = -0.5;
+  mainGroup.add(ring);
+  pulseRings.push({ mesh: ring, age: 0 });
+}
+
+function updatePulseRings(dt) {
+  for (let i = pulseRings.length - 1; i >= 0; i--) {
+    const pr = pulseRings[i];
+    pr.age += dt;
+    const s = 1 + pr.age * 4;
+    pr.mesh.scale.set(s, s, s);
+    pr.mesh.material.opacity = 0.6 * Math.max(0, 1 - pr.age / 2);
+    if (pr.age > 2) {
+      mainGroup.remove(pr.mesh);
+      pr.mesh.geometry.dispose();
+      pr.mesh.material.dispose();
+      pulseRings.splice(i, 1);
+    }
+  }
+}
+
+// ──────────────────────────────────────────
+// POST-PROCESSING
+// ──────────────────────────────────────────
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.8, 0.4, 0.85
+);
+composer.addPass(bloomPass);
+
+// Chromatic Aberration
+const chromaticShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uOffset: { value: 0.002 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uOffset;
+    varying vec2 vUv;
+    void main() {
+      vec2 dir = vUv - vec2(0.5);
+      float d = length(dir);
+      float offset = uOffset * d;
+      vec4 cr = texture2D(tDiffuse, vUv + dir * offset);
+      vec4 cg = texture2D(tDiffuse, vUv);
+      vec4 cb = texture2D(tDiffuse, vUv - dir * offset);
+      gl_FragColor = vec4(cr.r, cg.g, cb.b, 1.0);
+    }
+  `,
+};
+
+const chromaticPass = new ShaderPass(chromaticShader);
+composer.addPass(chromaticPass);
+
+// ──────────────────────────────────────────
+// ECG
+// ──────────────────────────────────────────
+const ecgCanvas = document.getElementById('ecgCanvas');
+const ecgCtx = ecgCanvas.getContext('2d');
+let ecgData = [];
+const ECG_LENGTH = 300;
+for (let i = 0; i < ECG_LENGTH; i++) ecgData.push(0);
+
+function getECGValue(phase) {
+  // Simulate ECG waveform
+  const p = phase % 1.0;
+  if (p < 0.05) return Math.sin(p / 0.05 * Math.PI) * 0.15; // P wave
+  if (p < 0.12) return 0;
+  if (p < 0.14) return -0.1; // Q
+  if (p < 0.18) return Math.sin((p - 0.14) / 0.04 * Math.PI) * 1.0; // R
+  if (p < 0.22) return -0.2; // S
+  if (p < 0.28) return 0;
+  if (p < 0.42) return Math.sin((p - 0.28) / 0.14 * Math.PI) * 0.25; // T wave
+  return 0;
+}
+
+function drawECG() {
+  ecgCanvas.width = ecgCanvas.offsetWidth * 2;
+  ecgCanvas.height = ecgCanvas.offsetHeight * 2;
+  const w = ecgCanvas.width;
+  const h = ecgCanvas.height;
+
+  ecgCtx.clearRect(0, 0, w, h);
+
+  // ECG line
+  ecgCtx.beginPath();
+  ecgCtx.strokeStyle = '#00ff88';
+  ecgCtx.lineWidth = 2;
+  ecgCtx.shadowColor = '#00ff88';
+  ecgCtx.shadowBlur = 10;
+
+  for (let i = 0; i < ecgData.length; i++) {
+    const x = (i / ecgData.length) * w;
+    const y = h / 2 - ecgData[i] * h * 0.4;
+    if (i === 0) ecgCtx.moveTo(x, y);
+    else ecgCtx.lineTo(x, y);
+  }
+  ecgCtx.stroke();
+}
+
+// ──────────────────────────────────────────
+// HEARTBEAT STATE
+// ──────────────────────────────────────────
+let heartbeatTime = 0;
+const BPM = 72;
+const beatPeriod = 60 / BPM;
+let beatPhase = 0;
+let lastBeatPulse = 0;
+let fluidLossTotal = 0;
+
+function getHeartbeatScale(phase) {
+  const p = phase % 1.0;
+  // Lub-dub: two quick pulses then rest
+  if (p < 0.1) {
+    // First pulse (lub)
+    return 1.0 + 0.06 * Math.sin(p / 0.1 * Math.PI);
+  } else if (p < 0.15) {
+    return 1.0;
+  } else if (p < 0.25) {
+    // Second pulse (dub)
+    return 1.0 + 0.04 * Math.sin((p - 0.15) / 0.1 * Math.PI);
+  }
+  return 1.0;
+}
+
+function getSqueezeAmount(phase) {
+  const p = phase % 1.0;
+  if (p < 0.1) return Math.sin(p / 0.1 * Math.PI) * 0.05;
+  if (p < 0.15) return 0;
+  if (p < 0.25) return Math.sin((p - 0.15) / 0.1 * Math.PI) * 0.03;
+  return 0;
+}
+
+// ──────────────────────────────────────────
+// GLITCH EFFECT
+// ──────────────────────────────────────────
+let glitchTimer = 0;
+let glitchActive = false;
+const glitchOverlay = document.getElementById('glitchOverlay');
+
+// ──────────────────────────────────────────
+// ANIMATION LOOP
+// ──────────────────────────────────────────
+const clock = new THREE.Clock();
+let ecgPhase = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.getElapsedTime();
+
+  // ── HEARTBEAT ──
+  heartbeatTime += dt;
+  beatPhase = (heartbeatTime % beatPeriod) / beatPeriod;
+
+  const hbScale = getHeartbeatScale(beatPhase);
+  heartGroup.scale.set(1.15 * hbScale, 1.15 * hbScale, 1.15 * hbScale);
+
+  // Coronary brightness pulse
+  const coronaryBright = hbScale > 1.01 ? 1.5 : 0.8;
+  if (heartGroup.userData.coronaries) {
+    heartGroup.userData.coronaries.forEach(c => {
+      c.material.color.setHSL(0.95, 0.8, 0.3 + (coronaryBright - 0.8) * 0.4);
     });
-    const holoPlane = new THREE.Mesh(holoPlaneGeo, holoPlaneMat);
-    holoPlane.rotation.x = -Math.PI / 2;
-    holoPlane.position.y = -3;
-    scene.add(holoPlane);
+  }
 
-    // ── Particle System ──
-    const particleCount = 800;
-    const particleGeo = new THREE.BufferGeometry();
-    const particlePositions = new Float32Array(particleCount * 3);
-    const particleSpeeds = new Float32Array(particleCount);
-    const particleColors = new Float32Array(particleCount * 3);
+  // Heart glow intensity synced to beat
+  heartGlow.intensity = 2 + (hbScale - 1.0) * 30;
 
-    for (let i = 0; i < particleCount; i++) {
-        particlePositions[i * 3] = (Math.random() - 0.5) * 20;
-        particlePositions[i * 3 + 1] = (Math.random() - 0.5) * 20;
-        particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 20;
-        particleSpeeds[i] = 0.002 + Math.random() * 0.008;
+  // Pulse ring on beat
+  if (beatPhase < 0.05 && lastBeatPulse > 0.9) {
+    createPulseRing();
+  }
+  lastBeatPulse = beatPhase;
 
-        // Cyan or magenta
-        if (Math.random() > 0.5) {
-            particleColors[i * 3] = 0;
-            particleColors[i * 3 + 1] = 0.94;
-            particleColors[i * 3 + 2] = 1;
-        } else {
-            particleColors[i * 3] = 1;
-            particleColors[i * 3 + 1] = 0;
-            particleColors[i * 3 + 2] = 0.67;
+  // ── HAND SQUEEZE ──
+  const squeeze = getSqueezeAmount(beatPhase);
+  if (handGroup.userData.fingers) {
+    handGroup.userData.fingers.forEach((finger, idx) => {
+      // Subtle curl increase during squeeze
+      finger.traverse(child => {
+        if (child.userData.length) {
+          // This is a phalanx group - already has base rotation
+          // Add small squeeze rotation
         }
-    }
-    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
-    particleGeo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
-
-    const particleMat = new THREE.PointsMaterial({
-        size: 0.04,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.6,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        sizeAttenuation: true,
+      });
+      // Simple scale squeeze toward center
+      const baseScale = 1.3;
+      handGroup.scale.set(baseScale + squeeze, baseScale + squeeze * 0.5, baseScale + squeeze);
     });
-    const particles = new THREE.Points(particleGeo, particleMat);
-    scene.add(particles);
+  }
 
-    // ── ECG Line Animation ──
-    const ecgPoints = [];
-    const ecgLength = 150;
-    for (let i = 0; i < ecgLength; i++) ecgPoints.push(20);
-    let ecgPhase = 0;
+  // ── DROPS ──
+  updateDrops(dt, beatPhase);
+  fluidLossTotal += dt * 0.01;
+  document.getElementById('fluidLoss').textContent = fluidLossTotal.toFixed(2);
 
-    function getECGValue(phase) {
-        const p = phase % 1;
-        if (p < 0.1) return 20;
-        if (p < 0.12) return 20 - 3;
-        if (p < 0.15) return 20 + 15;
-        if (p < 0.18) return 20 - 8;
-        if (p < 0.22) return 20;
-        if (p < 0.3) return 20;
-        if (p < 0.35) return 20 + 4;
-        if (p < 0.4) return 20;
-        return 20;
+  // ── PULSE RINGS ──
+  updatePulseRings(dt);
+
+  // ── PARTICLES ──
+  const pPos = particles.geometry.attributes.position;
+  for (let i = 0; i < particleCount; i++) {
+    pPos.array[i * 3] += particleVelocities[i].x;
+    pPos.array[i * 3 + 1] += particleVelocities[i].y;
+    pPos.array[i * 3 + 2] += particleVelocities[i].z;
+
+    // Wrap around
+    for (let a = 0; a < 3; a++) {
+      if (pPos.array[i * 3 + a] > 10) pPos.array[i * 3 + a] = -10;
+      if (pPos.array[i * 3 + a] < -10) pPos.array[i * 3 + a] = 10;
     }
+  }
+  pPos.needsUpdate = true;
 
-    function updateECG(dt) {
-        ecgPhase += dt * 1.2;
-        ecgPoints.shift();
-        ecgPoints.push(getECGValue(ecgPhase));
+  // ── GRID ──
+  gridMat.uniforms.uTime.value = elapsed;
 
-        const svgLine = document.getElementById('ecg-line');
-        if (svgLine) {
-            const pts = ecgPoints.map((y, i) => `${i * 2},${y}`).join(' ');
-            svgLine.setAttribute('points', pts);
-        }
+  // ── ECG ──
+  ecgPhase += dt / beatPeriod;
+  ecgData.push(getECGValue(ecgPhase));
+  ecgData.shift();
+  drawECG();
+
+  // ── GLITCH ──
+  glitchTimer -= dt;
+  if (glitchTimer <= 0) {
+    if (Math.random() < 0.03) {
+      glitchActive = true;
+      glitchTimer = 0.05 + Math.random() * 0.1;
+      bloomPass.strength = 1.5 + Math.random() * 1.5;
+      chromaticPass.uniforms.uOffset.value = 0.005 + Math.random() * 0.01;
+      glitchOverlay.style.opacity = '0.5';
+    } else {
+      glitchActive = false;
+      bloomPass.strength = 0.8;
+      chromaticPass.uniforms.uOffset.value = 0.002;
+      glitchOverlay.style.opacity = '0';
+      glitchTimer = 0.1;
     }
+  }
 
-    // ── Heartbeat Animation ──
-    // lub-dub pattern: two quick beats then pause
-    function getHeartbeatScale(time) {
-        const cycle = 2.4; // seconds per full cycle
-        const t = (time % cycle) / cycle;
+  // ── HUD TIME ──
+  const t = new Date();
+  document.getElementById('timeDisplay').textContent =
+    t.toTimeString().split(' ')[0];
 
-        // First beat (lub) at t=0
-        // Second beat (dub) at t=0.15
-        // Rest until next cycle
+  // ── BPM flicker ──
+  document.getElementById('bpmValue').textContent =
+    (BPM + Math.floor(Math.random() * 3 - 1)).toString();
 
-        let scale = 1.0;
-        const lub = Math.max(0, 1 - Math.abs(t - 0.0) / 0.06);
-        const dub = Math.max(0, 1 - Math.abs(t - 0.15) / 0.05);
+  // ── STATUS flicker ──
+  if (Math.random() < 0.005) {
+    const statuses = ['BEATING', 'PULSING', 'ACTIVE', 'ALIVE', 'GRIPPED'];
+    document.getElementById('statusText').textContent =
+      statuses[Math.floor(Math.random() * statuses.length)];
+  }
 
-        scale += lub * 0.08 * Math.pow(Math.sin(lub * Math.PI), 2);
-        scale += dub * 0.05 * Math.pow(Math.sin(dub * Math.PI), 2);
+  // ── SLOW ROTATION ──
+  mainGroup.rotation.y += dt * 0.05;
 
-        return scale;
-    }
+  // ── CONTROLS ──
+  controls.update();
 
-    function getSqueezeScale(time) {
-        const cycle = 2.4;
-        const t = (time % cycle) / cycle;
-        let squeeze = 1.0;
-        const lub = Math.max(0, 1 - Math.abs(t - 0.02) / 0.07);
-        const dub = Math.max(0, 1 - Math.abs(t - 0.17) / 0.06);
-        squeeze -= lub * 0.03;
-        squeeze -= dub * 0.02;
-        return squeeze;
-    }
+  // ── RENDER ──
+  composer.render();
+}
 
-    // ── Time Display ──
-    function updateTimeDisplay() {
-        const now = new Date();
-        const h = String(now.getHours()).padStart(2, '0');
-        const m = String(now.getMinutes()).padStart(2, '0');
-        const s = String(now.getSeconds()).padStart(2, '0');
-        document.getElementById('time-display').textContent = `${h}:${m}:${s}`;
-    }
+// ──────────────────────────────────────────
+// RESIZE
+// ──────────────────────────────────────────
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
 
-    // ── HUD Dynamic Values ──
-    function updateHUD(time) {
-        const syncVal = (99.5 + Math.sin(time * 0.7) * 0.4).toFixed(1);
-        document.getElementById('sync-val').textContent = syncVal + '%';
-
-        const gripVal = (0.40 + Math.sin(time * 1.2) * 0.05).toFixed(2);
-        document.getElementById('grip-val').textContent = gripVal + ' N';
-
-        const pressureS = Math.round(120 + Math.sin(time * 0.8) * 5);
-        const pressureD = Math.round(80 + Math.cos(time * 0.6) * 3);
-        document.getElementById('pressure-val').textContent = `${pressureS}/${pressureD}`;
-
-        // Flicker status
-        if (Math.random() < 0.005) {
-            const el = document.getElementById('status-text');
-            el.textContent = 'SYNC...';
-            setTimeout(() => { el.textContent = 'BEATING'; }, 150);
-        }
-    }
-
-    // ── Animation Loop ──
-    const clock = new THREE.Clock();
-    let elapsed = 0;
-
-    function animate() {
-        requestAnimationFrame(animate);
-
-        const dt = clock.getDelta();
-        elapsed += dt;
-
-        // Heartbeat
-        const heartScale = getHeartbeatScale(elapsed);
-        heartGroup.scale.set(heartScale, heartScale, heartScale);
-
-        // Hand squeeze
-        const squeeze = getSqueezeScale(elapsed);
-        handGroup.scale.set(squeeze, 1, squeeze);
-
-        // Subtle heart rotation
-        heartGroup.rotation.y = Math.sin(elapsed * 0.3) * 0.05;
-
-        // Emissive pulse on coronary arteries
-        const pulseIntensity = 0.8 + Math.sin(elapsed * 4) * 0.4;
-        arteryGlowMaterial.emissiveIntensity = pulseIntensity;
-        veinGlowMaterial.emissiveIntensity = pulseIntensity * 0.8;
-
-        // Light animation
-        cyanLight.intensity = 2.5 + Math.sin(elapsed * 1.5) * 0.5;
-        magentaLight.intensity = 2.5 + Math.cos(elapsed * 1.2) * 0.5;
-        cyanLight.position.x = 3 + Math.sin(elapsed * 0.5) * 0.5;
-        magentaLight.position.z = -2 + Math.cos(elapsed * 0.4) * 0.5;
-
-        // Particles drift
-        const positions = particles.geometry.attributes.position.array;
-        for (let i = 0; i < particleCount; i++) {
-            positions[i * 3 + 1] += particleSpeeds[i];
-            if (positions[i * 3 + 1] > 10) positions[i * 3 + 1] = -10;
-        }
-        particles.geometry.attributes.position.needsUpdate = true;
-        particles.rotation.y += 0.0002;
-
-        // Chromatic aberration shift
-        chromaticPass.uniforms.time.value = elapsed;
-        chromaticPass.uniforms.amount.value = 0.002 + Math.sin(elapsed * 2) * 0.001;
-
-        // ECG
-        updateECG(dt);
-
-        // HUD
-        if (Math.floor(elapsed * 10) % 5 === 0) {
-            updateTimeDisplay();
-            updateHUD(elapsed);
-        }
-
-        controls.update();
-        composer.render();
-    }
-
-    animate();
-
-    // ── Resize ──
-    window.addEventListener('resize', () => {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-        composer.setSize(w, h);
-        bloomPass.resolution.set(w, h);
-    });
-
-    // ── Random glitch effect ──
-    setInterval(() => {
-        if (Math.random() < 0.3) {
-            bloomPass.strength = 1.8;
-            chromaticPass.uniforms.amount.value = 0.01;
-            setTimeout(() => {
-                bloomPass.strength = 1.0;
-                chromaticPass.uniforms.amount.value = 0.003;
-            }, 80);
-        }
-    }, 3000);
-
-    </script>
+animate();
+</script>
 </body>
 </html>
